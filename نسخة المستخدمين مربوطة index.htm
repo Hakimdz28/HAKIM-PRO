@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HAKIM PRO 2026 | Diagnostic</title>
+    <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/3103/3103451.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-firestore-compat.js"></script>
+    
+    <style>
+        :root {
+            --accent: #fbbf24;
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg-dark); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* بوابة الدخول والتسجيل */
+        #auth-gate { position: fixed; inset: 0; background: radial-gradient(circle, #1e293b 0%, #000 100%); z-index: 10000; display: flex; justify-content: center; align-items: center; padding: 20px; transition: 0.5s; }
+        .auth-card { background: var(--card-bg); padding: 40px 30px; border-radius: 30px; border: 1px solid rgba(251, 191, 36, 0.3); text-align: center; width: 100%; max-width: 400px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); position:relative; }
+        .auth-card h1 { color: var(--accent); font-weight: 900; margin-bottom: 5px; font-size: 1.8rem; }
+        .auth-card h1 small { display: block; font-size: 0.7rem; color: #94a3b8; font-weight: 400; margin-top: 5px; }
+        .dev-tag { font-size: 0.65rem; color: #64748b; margin-bottom: 25px; display: block; letter-spacing: 1px; }
+        
+        /* شاشة التحميل */
+        .lds-ring { display:none; position: absolute; left: 50%; top: 100%; transform: translate(-50%,30px); }
+        .lds-ring div { box-sizing: border-box; display: block; position: absolute; width: 34px; height: 34px; margin: 4px; border: 4px solid var(--accent); border-radius: 50%; animation: lds-ring 1.05s linear infinite; border-color: var(--accent) transparent transparent transparent; }
+        @keyframes lds-ring { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* واجهة التطبيق الرئيسية */
+        header { background: var(--card-bg); padding: 15px 20px; border-bottom: 2px solid var(--accent); display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .mode-switch { display: flex; background: #0f172a; border-radius: 12px; padding: 4px; gap: 4px; }
+        .m-btn { border: none; padding: 8px 18px; border-radius: 8px; background: transparent; color: #475569; font-weight: 900; cursor: pointer; transition: 0.3s; font-size: 0.8rem; }
+        .m-btn.active { background: var(--accent); color: #000; box-shadow: 0 2px 8px rgba(251, 191, 36, 0.4); }
+
+        .main-scroller { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+        .diag-card { background: var(--card-bg); border-radius: 25px; padding: 20px; border: 2px solid rgba(255,255,255,0.07); position: relative; transition: 0.3s; }
+        .diag-val { font-size: 3rem; font-weight: 900; text-align: center; color: #fff; margin-bottom: 10px; }
+        .num-input { width: 100%; background: #0f172a; border: 2px solid #334155; color: var(--accent); text-align: center; border-radius: 15px; padding: 15px; font-size: 1.5rem; font-weight: 900; outline: none; }
+        .status-pill { margin-top: 15px; padding: 12px; border-radius: 12px; text-align: center; font-weight: 800; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+        .btn-action { background: var(--accent); color: #000; border: none; padding: 16px; border-radius: 15px; font-weight: 900; width: 100%; cursor: pointer; font-size: 1rem; transition: 0.2s; }
+        #toast { position:fixed; bottom:50px; left:50%; transform:translateX(-50%); background:var(--accent); color:#000; padding:15px 40px; border-radius:18px; font-weight:900; display:none; z-index:99999; }
+        
+        footer { text-align: center; padding: 25px; color: #475569; font-weight: 800; font-size: 0.75rem; border-top: 1px solid rgba(255,255,255,0.02); }
+    </style>
+</head>
+<body>
+
+<!-- واجهة التسجيل والتفعيل -->
+<div id="auth-gate">
+    <div class="auth-card">
+        <h1>⚡ HAKIM PRO <small>نظام التشخيص الذكي</small></h1>
+        <span class="dev-tag" id="display-id">🆔 جاري توليد البصمة...</span>
+        
+        <!-- قسم التسجيل -->
+        <div id="auth-form">
+            <input type="email" id="user-email" placeholder="📧 البريد الإلكتروني" class="num-input" style="font-size: 1rem; margin-bottom: 10px;">
+            <input type="password" id="user-pass" placeholder="🔑 كلمة السر" class="num-input" style="font-size: 1rem; margin-bottom: 20px;">
+            <button onclick="handleRegister()" id="reg-btn" class="btn-action">📝 إرسال طلب تفعيل</button>
+        </div>
+
+        <!-- قسم انتظار الرمز -->
+        <div id="verify-section" style="display:none;">
+            <p style="color: var(--warning); font-size: 0.9rem; margin-bottom: 15px;">⏳ طلبك قيد المراجعة.. أدخل الرمز عند استلامه</p>
+            <input type="text" id="confirm-code" placeholder="🔢 أدخل رمز التأكيد" class="num-input" style="font-size: 1.2rem; margin-bottom: 20px; border-color: var(--accent);">
+            <button onclick="verifyUser()" class="btn-action" style="background: var(--success);">✅ تفعيل التطبيق الآن</button>
+        </div>
+
+        <div class="lds-ring" id="loaderLogin"><div></div><div></div><div></div><div></div></div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- واجهة التطبيق -->
+<header>
+    <div class="title-area">
+        <h2 id="txt-app-title">⚡ Smart Diag Pro</h2>
+        <span id="online-badge" style="font-size: 0.6rem; background: var(--success); color: #000; padding: 3px 8px; border-radius: 20px;">🟢 متصل</span>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+        <button class="m-btn" onclick="toggleLang()" id="lang-btn" style="padding: 5px 10px;">FR</button>
+        <div class="mode-switch">
+            <button id="v12" class="m-btn active" onclick="setVolt(12)">12V</button>
+            <button id="v24" class="m-btn" onclick="setVolt(24)">24V</button>
+        </div>
+    </div>
+</header>
+
+<div class="main-scroller">
+    <!-- البطارية -->
+    <div class="diag-card">
+        <div style="display:flex; justify-content:space-between; font-weight:800; color:#94a3b8; font-size:0.8rem; margin-bottom:10px;">
+            <span id="lbl-b">🔋 فحص حالة البطارية</span><span>Battery</span>
+        </div>
+        <div class="diag-val" id="val-b">12.6V</div>
+        <input type="number" id="inp-b" class="num-input" value="12.6" step="0.1" oninput="runDiag()">
+        <div id="st-b" class="status-pill">--</div>
+    </div>
+
+    <!-- المولد -->
+    <div class="diag-card">
+        <div style="display:flex; justify-content:space-between; font-weight:800; color:#94a3b8; font-size:0.8rem; margin-bottom:10px;">
+            <span id="lbl-a">⚡ فحص شحن المولد</span><span>Alternator</span>
+        </div>
+        <div class="diag-val" id="val-a">14.2V</div>
+        <input type="number" id="inp-a" class="num-input" value="14.2" step="0.1" oninput="runDiag()">
+        <div id="st-a" class="status-pill">--</div>
+    </div>
+
+    <!-- السلف -->
+    <div class="diag-card">
+        <div style="display:flex; justify-content:space-between; font-weight:800; color:#94a3b8; font-size:0.8rem; margin-bottom:10px;">
+            <span id="lbl-s">🔧 فحص جهد السلف</span><span>Starter</span>
+        </div>
+        <div class="diag-val" id="val-s">10.5V</div>
+        <input type="number" id="inp-s" class="num-input" value="10.5" step="0.1" oninput="runDiag()">
+        <div id="st-s" class="status-pill">--</div>
+    </div>
+</div>
+
+<footer>© 2026 ENGINEER HAKIM.DZ | Smart Diag Pro</footer>
+
+<script>
+// ============================================
+// الإعدادات والربط (Firebase)
+// ============================================
+const firebaseConfig = {
+    apiKey: "AIzaSyAkZP1GsUXGVyPFimjVI3iGm1HW2_vA8_k",
+    authDomain: "smart-diag-pro-15c1e.firebaseapp.com",
+    projectId: "smart-diag-pro-15c1e",
+    storageBucket: "smart-diag-pro-15c1e.firebasestorage.app",
+    messagingSenderId: "341054571778",
+    appId: "1:341054571778:web:2682c8ffa47100d1a96e1b"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let L = 'ar', V = 12, deviceId = '';
+
+// ============================================
+// نظام الحماية والتسجيل
+// ============================================
+function getDeviceId() {
+    let s = navigator.userAgent + screen.width + (navigator.language || '');
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+    return "DEV-" + Math.abs(h);
+}
+
+async function handleRegister() {
+    const email = document.getElementById('user-email').value.trim();
+    const pass = document.getElementById('user-pass').value.trim();
+    const loader = document.getElementById('loaderLogin');
+
+    if (!email || !pass) {
+        showToast("⚠️ يرجى ملء البيانات");
+        return;
+    }
+
+    loader.style.display = "block";
+    try {
+        await db.collection("users_requests").doc(deviceId).set({
+            email, password: pass, deviceId, status: "pending", time: new Date().toLocaleString('ar-DZ')
+        });
+        loader.style.display = "none";
+        document.getElementById('auth-form').style.display = "none";
+        document.getElementById('verify-section').style.display = "block";
+        showToast("✅ تم إرسال طلبك");
+    } catch (e) {
+        loader.style.display = "none";
+        showToast("❌ خطأ في الاتصال");
+    }
+}
+
+function verifyUser() {
+    const code = document.getElementById('confirm-code').value.trim();
+    // الرمز الذي تعطيه للمستخدمين للموافقة
+    if (code === "HAKIM-2026") {
+        localStorage.setItem('is_active', 'true');
+        showToast("🚀 تم التفعيل بنجاح!");
+        setTimeout(() => location.reload(), 1000);
+    } else {
+        showToast("❌ رمز التأكيد خاطئ");
+    }
+}
+
+// ============================================
+// منطق التشخيص الفني
+// ============================================
+function runDiag() {
+    let b = parseFloat(document.getElementById('inp-b').value || 0);
+    let a = parseFloat(document.getElementById('inp-a').value || 0);
+    let s = parseFloat(document.getElementById('inp-s').value || 0);
+
+    document.getElementById('val-b').innerText = b.toFixed(1) + "V";
+    document.getElementById('val-a').innerText = a.toFixed(1) + "V";
+    document.getElementById('val-s').innerText = s.toFixed(1) + "V";
+
+    // منطق البطارية
+    updateStatus('st-b', b >= (V === 12 ? 12.4 : 24.8), 
+                 L === 'ar' ? '✅ مشحونة' : '✅ Chargée', 
+                 L === 'ar' ? '❌ ضعيفة' : '❌ Faible');
+
+    // منطق المولد
+    const aMin = (V === 12 ? 13.5 : 27.0), aMax = (V === 12 ? 14.8 : 29.6);
+    updateStatus('st-a', a >= aMin && a <= aMax, 
+                 L === 'ar' ? '✅ شحن ممتاز' : '✅ Charge OK', 
+                 L === 'ar' ? '❌ خلل شحن' : '❌ Défaut');
+
+    // منطق السلف
+    updateStatus('st-s', s >= (V === 12 ? 9.6 : 19.2), 
+                 L === 'ar' ? '✅ استهلاك طبيعي' : '✅ Démarreur OK', 
+                 L === 'ar' ? '❌ هبوط جهد' : '❌ Chute tension');
+}
+
+function updateStatus(id, ok, msgOk, msgError) {
+    const el = document.getElementById(id);
+    el.innerText = ok ? msgOk : msgError;
+    el.style.color = ok ? "var(--success)" : "var(--danger)";
+    el.style.background = ok ? "rgba(34, 197, 94, 0.1)" : "rgba(239, 68, 68, 0.1)";
+    el.closest('.diag-card').style.borderColor = ok ? "var(--success)" : "var(--danger)";
+}
+
+function setVolt(v) {
+    V = v;
+    document.getElementById('v12').classList.toggle('active', v === 12);
+    document.getElementById('v24').classList.toggle('active', v === 24);
+    document.getElementById('inp-b').value = (v === 12 ? 12.6 : 25.2);
+    document.getElementById('inp-a').value = (v === 12 ? 14.2 : 28.4);
+    document.getElementById('inp-s').value = (v === 12 ? 10.5 : 21.0);
+    runDiag();
+}
+
+function toggleLang() {
+    L = (L === 'ar' ? 'fr' : 'ar');
+    document.body.dir = (L === 'ar' ? 'rtl' : 'ltr');
+    document.getElementById('lang-btn').innerText = (L === 'ar' ? 'FR' : 'AR');
+    runDiag();
+}
+
+function showToast(m) {
+    const t = document.getElementById('toast');
+    t.innerText = m; t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 2000);
+}
+
+window.onload = () => {
+    deviceId = getDeviceId();
+    document.getElementById('display-id').innerText = "🆔 " + deviceId;
+    if (localStorage.getItem('') === 'true') {
+        document.getElementById('auth-gate').style.display = 'none';
+    }
+    runDiag();
+};
+</script>
+</body>
+</html>
